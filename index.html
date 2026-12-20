@@ -324,6 +324,23 @@ select.pk{margin-top:2px}
 .dlg{width:100%;max-width:340px;border-radius:28px;padding:22px 20px 16px;background:var(--card);border:1px solid var(--edge);box-shadow:0 24px 60px rgba(0,0,0,.4)}
 .dlg h3{margin:0 0 6px;font-size:18px;font-weight:600;letter-spacing:-.01em}
 .dlg p{margin:0 0 16px;color:var(--mut);font-size:15px;line-height:1.45}
+.msl{display:block;margin-top:4px;font-size:12px;color:var(--mut);font-weight:600}
+.mvl{display:block;margin-top:4px;font-size:12px;color:var(--mut);font-weight:600}
+.mline{display:flex;align-items:center;gap:8px;margin:14px 2px 12px;font-size:13px;color:var(--mut);cursor:pointer}
+.mline i{width:6px;height:6px;border-radius:50%;background:var(--red);flex:none}
+.mline span{flex:1}.mline b{color:var(--ink);font-weight:650}
+.missed{margin:14px 0 6px;border-radius:20px;background:var(--gc);border:1px solid var(--line);padding:12px 14px}
+.missed .mh{display:flex;justify-content:space-between;font-size:13px;color:var(--red);font-weight:650;margin-bottom:2px}
+.missed .mr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0}
+.missed .mr+.mr{border-top:1px solid var(--line)}
+.missed .mt{flex:1;min-width:0;cursor:pointer}.missed .t{font-weight:650;font-size:15px}.missed .s{font-size:12px;color:var(--mut);margin-top:1px}
+.missed button{border:0;border-radius:99px;padding:8px 14px;background:var(--acc);color:var(--on);font:inherit;font-size:13px;font-weight:650;cursor:pointer;flex:none}
+.fxl{display:block;margin-top:4px;font-size:12px;color:var(--grn);font-weight:600}
+.fxex{margin-bottom:12px;border-radius:14px;background:var(--gc);padding:2px 12px}
+.fxr{display:flex;justify-content:space-between;align-items:center;padding:9px 0;font-size:14px}
+.fxr+.fxr{border-top:1px solid var(--line)}
+.fxr button{border:0;background:none;color:var(--red);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.ph b .tag{margin-left:6px;font-style:normal}
 .calg{display:grid;grid-template-columns:auto 1fr;gap:10px 12px;align-items:center;margin-bottom:16px}
 .calg label{font-size:13px;color:var(--mut);font-weight:550}
 .calg select.ds{width:100%}
@@ -441,11 +458,11 @@ const DEFAULT_PLAN={v:1,naam:"Bryan · Hybride",gebruiker:"Bryan",profiel:"Bryan
 
 /* ================= STATE ================= */
 const KEY="hybride.state.v1";
-let S={start:"",done:{},plan:null,theme:"dark",size:0,log:{},names:{}};
+let S={start:"",done:{},plan:null,theme:"dark",size:0,log:{},names:{},flex:false,fx:{},mv:{}};
 (function(){
   let q=null;
   try{q=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-  if(q&&typeof q==="object"){S.start=q.start||"";S.done=(q.done&&typeof q.done==="object")?q.done:{};S.plan=q.plan||null;S.theme=["light","auto"].includes(q.theme)?q.theme:"dark";S.size=[1,2].includes(+q.size)?+q.size:0;S.log=(q.log&&typeof q.log==="object")?q.log:{};S.names=(q.names&&typeof q.names==="object")?q.names:{}}
+  if(q&&typeof q==="object"){S.start=q.start||"";S.done=(q.done&&typeof q.done==="object")?q.done:{};S.plan=q.plan||null;S.theme=["light","auto"].includes(q.theme)?q.theme:"dark";S.size=[1,2].includes(+q.size)?+q.size:0;S.log=(q.log&&typeof q.log==="object")?q.log:{};S.names=(q.names&&typeof q.names==="object")?q.names:{};S.flex=!!q.flex;S.fx=(q.fx&&typeof q.fx==="object")?q.fx:{};S.mv=(q.mv&&typeof q.mv==="object")?q.mv:{}}
   // migratie: eerder handmatig gekozen blok/week omzetten naar een startdatum
   if(!S.start&&q&&q.blok&&((q.blok-1)*8+(q.week||1))>1){
     const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((q.blok-1)*8+(q.week||1)-1)*7);
@@ -605,9 +622,83 @@ function weekKey(){
   const d=today0();d.setDate(d.getDate()-((d.getDay()+6)%7)+7*off);return iso(d)
 }
 const dk=id=>weekKey()+"|"+id;
-const isDone=id=>!!S.done[dk(id)];
+const fxList=id=>S.fx[dk(id)]||[];
+const isDone=id=>S.flex?fxList(id).length>0:!!S.done[dk(id)];
+function weekCount(){
+  const y=ALL.length,dd=ALL.filter(s=>isDone(s.id)).length;
+  const x=S.flex?ALL.reduce((a,s)=>a+fxList(s.id).length,0):dd;
+  return{x,y,dd,extra:Math.max(0,x-dd)};
+}
+const MS=["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"];
+function fmtD(s){const d=parseD(s);return d?SHORT[(d.getDay()+6)%7].toLowerCase()+" "+d.getDate()+" "+MS[d.getMonth()]:s}
+function wkDays(){const m=parseD(weekKey()),a=[];for(let i=0;i<7;i++){const d=new Date(m);d.setDate(d.getDate()+i);a.push(iso(d))}return a}
+function fxForm(id){
+  const days=wkDays(),t=iso(today0()),def=days.includes(t)?t:days[0];
+  const s=id?byId(id):null,L=id?fxList(id):[];
+  const dsel=`<select class="ds" id="fxd">${days.map(d=>`<option value="${d}" ${d===def?"selected":""}>${fmtD(d)}</option>`).join("")}</select>`;
+  const ssel=id?"":`<label>Sessie</label><select class="ds" id="fxs">${ALL.map(x=>`<option value="${x.id}">${esc(x.title)}</option>`).join("")}</select>`;
+  const ex=L.length?`<div class="fxex">${L.map((d,i)=>`<div class="fxr"><span>${i?"Extra · ":"Gedaan · "}${fmtD(d)}</span><button onclick="fxDel('${id}',${i})">Verwijder</button></div>`).join("")}</div>`:"";
+  dlg(`<h3>${id?esc(s.title):"Extra sessie"}</h3><p style="margin-bottom:12px">${id?(L.length?"Je hebt deze sessie al gedaan. Nog een keer telt als extra sessie.":"Op welke dag heb je deze sessie gedaan?"):"Kies een sessie uit je schema en de dag waarop je hem doet of deed. Dit telt als extra."}</p>${ex}
+  <div class="calg">${ssel}<label>Dag</label>${dsel}</div>
+  <div class="dbt"><button onclick="dlgClose()">Annuleren</button><button class="pri" onclick="fxAdd(${id?"'"+id+"'":"null"})">${id&&!L.length?"Opslaan":"Voeg toe"}</button></div>`);
+}
+function fxAdd(id){
+  id=id||$("#fxs").value;const d=$("#fxd").value,k=dk(id);
+  (S.fx[k]=S.fx[k]||[]).push(d);S.fx[k].sort();
+  lastTog=id;try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}
+  fxClean();save();dlgClose();render();
+}
+function fxDel(id,i){const k=dk(id);if(S.fx[k]){S.fx[k].splice(i,1);if(!S.fx[k].length)delete S.fx[k]}save();dlgClose();render()}
+function fxClean(){const lim=new Date(today0());lim.setDate(lim.getDate()-400);const ls=iso(lim);Object.keys(S.fx).forEach(k=>{if(k.split("|")[0]<ls)delete S.fx[k]});Object.keys(S.mv).forEach(k=>{if(k.split("|")[0]<ls)delete S.mv[k]})}
+/* inhalen: een gemiste sessie naar een andere dag van deze week verplaatsen (vaste dagen) */
+function effDay(s){const m=S.mv[dk(s.id)];if(m&&!S.flex){const i=wkDays().indexOf(m);if(i>=0)return i}return s.day}
+function dayList(i){return WEEK.reduce((a,l)=>a.concat(l),[]).filter(s=>effDay(s)===i).sort((a,b)=>(a.when==="Ochtend"?0:1)-(b.when==="Ochtend"?0:1))}
+function canMove(s){return !S.flex&&wkOverride==null&&viewOff>=0&&!isDone(s.id)}
+function isMissed(s){return !S.flex&&wkOverride==null&&viewOff===0&&!isDone(s.id)&&effDay(s)<todayIdx}
+function missedList(){return ALL.filter(isMissed)}
+function dayLoadEff(i){const L=dayList(i);if(!L.length)return"r";const b=PLAN().belasting;if(b&&b[i]&&b[i]!=="r"&&WEEK[i].length)return b[i];return"e"}
+function effDate(s){return wkDays()[effDay(s)]}
+function mvSet(s,date){const k=dk(s.id);if(date===wkDays()[s.day])delete S.mv[k];else S.mv[k]=date}
+function swapForm(id){
+  const s=byId(id),t=iso(today0()),days=wkDays();
+  const ok=d=>viewOff>0||d>=t;
+  const all=ALL.filter(x=>x.id!==id).sort((a,b)=>effDate(a)<effDate(b)?-1:effDate(a)>effDate(b)?1:(a.when==="Ochtend"?0:1)-(b.when==="Ochtend"?0:1)),cand=all.filter(x=>canMove(x)&&ok(effDate(x)));
+  if(!ok(effDate(s)))return tell("Deze sessie is gemist. Gebruik ‘Inhalen op een andere dag’ om hem op een nieuwe dag te zetten.");
+  if(!cand.length)return tell("Wisselen kan hier niet: er is geen andere sessie die je nog kunt verplaatsen naar die dag.");
+  dlg(`<h3>Wissel ${esc(s.title)}</h3><p style="margin-bottom:12px">${esc(s.title)} staat nu op ${fmtD(effDate(s))}. Kies de sessie waarmee je van dag wisselt.</p>
+  <div class="calg"><label>Wisselen met</label><select class="ds" id="swp">${all.map(x=>{const g=cand.includes(x);return `<option value="${x.id}" ${g?"":"disabled"}>${esc(x.title)} · ${fmtD(effDate(x))}${g?"":isDone(x.id)?" · al gedaan":" · voorbij"}</option>`}).join("")}</select></div>
+  <div class="dbt"><button onclick="dlgClose()">Annuleren</button><button class="pri" onclick="swapDo('${id}')">Wissel</button></div>`);
+}
+function swapDo(id){
+  const a=byId(id),b=byId($("#swp").value),da=effDate(a),db=effDate(b);
+  mvSet(a,db);mvSet(b,da);save();dlgClose();render();toast(a.title+" en "+b.title+" gewisseld");
+}
+function missedDlg(){
+  const ms=missedList();if(!ms.length)return;
+  dlg(`<h3>Gemist deze week</h3><div class="fxex" style="margin-top:8px">${ms.map(s=>`<div class="fxr"><span>${esc(s.title)}<small style="display:block;color:var(--mut);font-size:12px">was ${esc(DAYS[effDay(s)].toLowerCase())}</small></span><button style="color:var(--ink)" onclick="mvForm('${s.id}')">Inhalen</button></div>`).join("")}</div><div class="dbt"><button class="pri" onclick="dlgClose()">Sluiten</button></div>`);
+}
+function mvForm(id){
+  const s=byId(id),days=wkDays(),t=iso(today0()),cur=S.mv[dk(id)];
+  const opts=days.map((d,i)=>({d,i,ok:viewOff>0||i>=todayIdx}));
+  const def=cur&&opts.some(o=>o.d===cur&&o.ok)?cur:(opts.find(o=>o.ok)||opts[0]).d;
+  dlg(`<h3>${esc(s.title)}</h3><p style="margin-bottom:12px">${isMissed(s)?"Gemist? Kies de dag waarop je hem inhaalt.":"Past deze dag niet? Kies de dag waarop je hem wel doet."}</p>
+  <div class="calg"><label>Doen op</label><select class="ds" id="mvd">${opts.map(o=>`<option value="${o.d}" ${o.d===def?"selected":""} ${o.ok?"":"disabled"}>${fmtD(o.d)}${o.ok?"":" · voorbij"}</option>`).join("")}</select></div>
+  <div class="dbt">${cur?`<button onclick="mvClear('${id}')">Terugzetten</button>`:`<button onclick="dlgClose()">Annuleren</button>`}<button class="pri" onclick="mvSave('${id}')">Opslaan</button></div>`);
+}
+function mvSave(id){
+  const d=$("#mvd").value,k=dk(id),s=byId(id);
+  if(wkDays().indexOf(d)===s.day)delete S.mv[k];else S.mv[k]=d;
+  save();dlgClose();render();toast("Verplaatst naar "+fmtD(d));
+}
+function mvClear(id){delete S.mv[dk(id)];save();dlgClose();render()}
+function setFlex(b){S.flex=!!b;save();render()}
+function fxList2(){ // sessies van de gekozen week: nog te doen / gedaan
+  const todo=ALL.filter(s=>!isDone(s.id)),done=ALL.filter(s=>isDone(s.id));
+  return{todo,done};
+}
 function toggleDone(id,ev){
   if(ev)ev.stopPropagation();
+  if(S.flex)return fxForm(id);
   if(S.done[dk(id)])delete S.done[dk(id)];else{S.done[dk(id)]=1;lastTog=id;try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}}
   const lim=new Date(today0());lim.setDate(lim.getDate()-400);const ls=iso(lim);
   Object.keys(S.done).forEach(k=>{if(k.split("|")[0]<ls)delete S.done[k]});
@@ -644,7 +735,7 @@ const exCount=s=>(s.blocks||[]).reduce((a,b)=>a+(b.ex||[]).reduce((x,e)=>x+(e.ss
 /* ================= VIEWS ================= */
 function ck(id){return `<span class="ck ${isDone(id)?"on":""}${isDone(id)&&lastTog===id?" pop":""}" role="checkbox" aria-checked="${isDone(id)}" aria-label="Gedaan" onclick="toggleDone('${id}',event)"></span>`}
 function sessRow(s){
-  const meta=`${DAYS[s.day]} · ${s.when.toLowerCase()}${s.sub?" · "+s.sub:""}`;
+  const meta=S.flex?(s.sub||s.type||""):`${DAYS[s.day]} · ${s.when.toLowerCase()}${s.sub?" · "+s.sub:""}`;
   return `<div class="row tap ${isDone(s.id)?"isdone":""}" onclick="nav('detail','${s.id}')">${ck(s.id)}<div class="main"><div class="t">${esc(s.title)}</div><div class="s">${esc(meta)}</div></div><span class="r">${esc(s.dur||"")}</span><i class="chev"></i></div>`;
 }
 function durParts(d){const m=String(d||"").match(/^([\d–~,.\-]+)\s*(min|uur|km|u)?$/i);return m?[m[1],(m[2]||"")]:[String(d||""),""]}
@@ -654,41 +745,51 @@ function sessCard(s){
   if(k){v=String(exCount(s));u="Oefeningen"}else{[v,u]=durParts(s.dur)}
   const col=k?"var(--kracht)":"var(--cardio)";
   return `<div class="act ${isDone(s.id)?"isdone":""}" onclick="nav('detail','${s.id}')"><i class="bar" style="background:${col}"></i>
-   <div class="am"><small style="color:${col}">${esc(k?"Kracht":(s.type||"Cardio"))} · ${esc((s.when||"").toLowerCase())}</small><div class="sc-title">${esc(s.title)}</div>${s.sub?`<span>${esc(s.sub)}</span>`:""}</div>
+   <div class="am"><small style="color:${col}">${esc([k?"Kracht":(s.type||"Cardio"),S.flex?"":(s.when||"").toLowerCase()].filter(Boolean).join(" · "))}</small><div class="sc-title">${esc(s.title)}</div>${s.sub?`<span>${esc(s.sub)}</span>`:""}${!S.flex&&isMissed(s)?`<span class="msl">Gemist</span>`:""}${!S.flex&&S.mv[dk(s.id)]&&effDay(s)!==s.day?`<span class="mvl">Ingehaald · was ${esc(SHORT[s.day].toLowerCase())}</span>`:""}${S.flex&&fxList(s.id).length?`<span class="fxl">Gedaan ${fxList(s.id).map(fmtD).join(", ")}${fxList(s.id).length>1?" · "+(fxList(s.id).length-1)+" extra":""}</span>`:""}</div>
    <div class="av"><b ${v.length>8?'style="font-size:14px;max-width:96px"':""}>${esc(v)}</b><small>${esc(u)}</small></div>${ck(s.id)}</div>`;
 }
 function nextSess(){
-  for(let d=todayIdx;d<7;d++){const s=WEEK[d].find(x=>!isDone(x.id));if(s)return{s,lab:d===todayIdx?"vandaag":d===todayIdx+1?"morgen":DAYS[d].toLowerCase()}}
+  for(let d=todayIdx;d<7;d++){const s=dayList(d).find(x=>!isDone(x.id));if(s)return{s,lab:d===todayIdx?"vandaag":d===todayIdx+1?"morgen":DAYS[d].toLowerCase()}}
   for(let d=0;d<7;d++)if(WEEK[d].length)return{s:WEEK[d][0],lab:"volgende week · "+DAYS[d].toLowerCase()};
   return null;
+}
+function nextFlex(){const s=ALL.find(x=>!isDone(x.id));return s?{s,lab:"nog te doen"}:null}
+function flexList(){
+  const {todo,done}=fxList2(),nx=viewOff?null:nextFlex(),t2=todo.filter(s=>!(nx&&s.id===nx.s.id));
+  return `${t2.length?`<div class="dayhead"><b>Nog te doen</b><span class="load">${todo.length}</span></div>${t2.map(sessCard).join("")}`:""}
+  ${done.length?`<div class="dayhead"><b>Gedaan</b><span class="load">${done.length}</span></div>${done.map(sessCard).join("")}`:""}
+  ${!todo.length?`<div class="rest"><i></i><b>Alles gedaan</b><p>Alle sessies van deze week zijn klaar. Een extra sessie kan altijd.</p></div>`:""}
+  <button class="btn alt" style="margin-top:12px" onclick="fxForm(null)">Extra sessie toevoegen</button>`;
 }
 function selectDay(i){selDay=i;render()}
 function viewHome(){
   const c=ctx(),user=PLAN().gebruiker||"";
   const total=ALL.length,doneN=ALL.filter(s=>isDone(s.id)).length;
   const types=[...new Set(CARDIO.map(s=>s.type).filter(Boolean))].join(" & ");
-  const sd=WEEK[selDay],d=dateOf(selDay),r=PLAN().rust||{};
-  const nx=viewOff?null:nextSess(),list=sd.filter(s=>!(nx&&s.id===nx.s.id));
+  const sd=dayList(selDay),d=dateOf(selDay),r=PLAN().rust||{};
+  const nx=viewOff?null:(S.flex?nextFlex():nextSess()),list=sd.filter(s=>!(nx&&s.id===nx.s.id));
   const chipTxt=c.has?pLabel():"Startdatum instellen";
-  const dl=dayLoad(selDay);
-  let pr=`<div><div class="ph"><span>${viewOff?"Gekozen week":"Deze week"}</span><b>${doneN} van ${total} sessies</b></div><div class="pb"><i style="width:${total?doneN/total*100:0}%"></i></div></div>`;
+  const dl=dayLoadEff(selDay),ms=missedList();
+  const wc=weekCount();
+  let pr=S.flex?`<div><div class="ph"><span>${viewOff?"Gekozen week":"Deze week"}</span><b>${wc.x}/${wc.y}${wc.extra?` <i class="tag">${wc.extra} extra</i>`:""}</b></div><div class="pb"><i style="width:${wc.y?wc.dd/wc.y*100:0}%"></i></div></div>`:`<div><div class="ph"><span>${viewOff?"Gekozen week":"Deze week"}</span><b>${doneN} van ${total} sessies</b></div><div class="pb"><i style="width:${total?doneN/total*100:0}%"></i></div></div>`;
   if(c.has)pr+=`<div><div class="ph"><span>Periode</span><b>Week ${c.abs}${c.tot?" van "+c.tot:""}</b></div><div class="pb"><i class="a" style="width:${c.tot?Math.min(100,c.abs/c.tot*100):100}%"></i></div></div>`;
   let hero="";
   if(nx){const s=nx.s,k=s.id[0]==="k";
     hero=`<div class="hero" onclick="nav('detail','${s.id}')"><small style="color:${k?"var(--kracht)":"var(--cardio)"}">Volgende sessie · ${esc(nx.lab)}</small><div class="ht">${esc(s.title)}</div>${s.sub?`<div class="hs">${esc(s.sub)}</div>`:""}
     <div class="hf"><span class="hm">${esc([s.dur,k?exCount(s)+" oefeningen":(s.type||"")].filter(Boolean).join(" · "))}</span><span class="go">Open</span></div></div>`}
   return `<div class="fade"><div class="brand"><div class="bl"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAQM0lEQVR42u2ce3QUVZ7H761bj+6qru6ubiKENyQSkwhJeCRBEESQR8BxBxIEmWFHRwKCoLPK6pw5Z1Znjo91QFB0eMlDQXwsBJGXYQd5KSQiibrybpCEMAmkk+7q7uqu5737Rw9ZGRU9pMNJ3P790SfpnFOd/tTv/n63fr/v70JvSipI2g8blUSQBJQElASUBJQElASUBJQElLQkoCSgJKAkoCSgJKAkoCSgpCUBJQElyuj28E9ACFteE2gY4w4MCEJIUVT8a5imaVmWZVmEkERdnxBit9vjH9GRAMW5EEJUVY3FYgAAu93ucrkkSXI6RY7lIJUYP6Io6tSp05FIBCHUGu43FRBN04ZhyLKMEEpPTyssLMjPz8/MzOzatavb5bLZ7QhRAMDW0IcQYEw4Bl289Pfhw0e23iVvEiCEkGVZ/qYmr8cz44HpxcVTCocWeiU3AMDEwLKsbwejG1lQAMCrq9U0TY5xbNmyta6uLiUlxTTNdg0ovqZkWRYEYd4jc2bPKc26LQMDEIvpmmFxDKIpQDCMKEokEjEMA1y95y23Hl77M/i+XyEAhBCW47xeL03TqmZ8sPUDjuNaH6fbFhBFUZZlBQLBoqLxzz7zx7zcHM0ww1FV5G02jj3rO1tRUVlVVe3z+S5fvhIKhUzTuKE1QRCim/z+115bNmPGNMvCRyoqj1VVCYLQrgEhhKLRKMuyS5Ysmjf3EQsTOay4RCEaja5/a3PZlrKq6uorV/yGpgKAAYAAUvCGkg5FUZYRyxtUcN99vwgrMadgf/fd92IxVRCEVq6vNgRE07Qsy7169Vq/bk1hwZCAHBFFB8eyq99Yu3z5yhMnT+q6DiF0uVw9s25LS0vr3atXl9RUnrffQBiiIKVp6vA77+RsHMH4jO98WdlWl8vZEtraHSCapoPBYE5OzvvvberVs0dzMORxOysqjz79+z8cOVJBCEaIzsvLu3fSxDH3jMnMzHS7XajVyd3EIBKJuJ2Ol176i9/v93q9rXefNgEU952cnJwPt5V5vZ2CoYjH7Vz22vL/eObZWCwGIcjLGzhv7px7f3Gv2ymaGOi6bpoWYBC6oY8LRaKEEAihaVoet7ht+85Nm96RJCkhdAAAMLHyl3jc6d69e3n5rtTU1FhMFXjb7/5t4YoVqxiWEXj+iSd+N2/uIw6BDysxlmU5BmmGWVtbW3Ohtr6+PhwJE0yusxOCV82ycDAY9HikkuJiweHQNM3ldJw+fXbc+CJZlhmGSdSmnE5sRjdNk2XZN9ev7dG9mxyKOAR+VukjGzZsZFk2o1+/FStezx88KBSJqropCvavj5/84INt+/bvP3vWFwgEVFW9ftQghACMATABAAAyo0ePfuqphTxvVzVNcjq+uVAz9f7pfr/f4XAkJPokHhBCKBgMvvrqK/lDBsXjzmOPP7Fhw0aGYYcPH7bxrTc7pXjj7586fWbR4iU7duzy+xst04QUxfO81+u12TgI4T/vc/4vWyGHw9GjR/f8/CETi4oGDczFAChKTHI6Pq+qnjnzNxcu1DidomlaibzriVpiCCFZlseNG7t1y3/JEUVyOpa9vuKJJ55kGGb48GFbNr9PM6yu604H//pfVzz3/It+v58Q4na7Bw8eNHLEiNy83K5duwqCcJ0sRlGUw+FwuVwMgoZFYqoqCnbTtFa/seaZZ/4Ui8V4nk+g7yQ+BhFC9v5tT1ZWJoSwuvqLCUWTNE3LyMgo/2inQxRN00IUnD//sbc2bGQYhmXZKZN/OXv2rLy8gTSCGADTxD96/XhkoWmapkBM1fZ+/PHSJa8eOHhIFB0MwyScTsKWGE3Tfn/T3LlzcnP6y+Eox9JP//4PihJ1OsWVK5d7PJ6IEqURNeNXM7dv38GybEZGxqK//Ofdo0YaFompGs/bEAQMTemGdfXJ4bsPW4AQoOt6MBA46/MdPnz4o4/2VFVVQQg9Hglj3BZ0EgbIMAxJcpeWzlJ1wyXyb6x989PDhyEACxc+OXhgbrMcllzibx+es337DoZhR48evW7taq9HCshhySWaiNq//8DBg4dOnTrV3NyMMb728euaAlgkEmlsbPT7m1RV5ThOFEUAQBuhSRgghFAgEJg6teT2rNsiUVVW1eV/XY4tKz9/yLy5c+Rw1OMSl72+YuPGjSzL3nPPmHffeZsAGFZikkvcvGXr0ldera7+QtM0hBD6sc0QRSGGoXmedzgcGOOE1AxvhgdRFFVSXIwJEXjbpnc+PHHiJE0z8+fP5+02VTNOnjrz/PMv0DSdnZ21ft0aQgABmBD821lz3nprA8uygiCIotgSYn40Et0cNIkBBCFUVbVPnz53DLtD1QyOZTZv3qxqan7+kIlFE8KKKgq2RYtf9vubnE5xyZKXnU6nEo0RbE29f3p5+Z7OnTvjq/bzLNpTFBWLxQoK8lO8kmZYvnPnjx79HEI4adIk0cFruvnV1yd27NwJAHlg+rRhQwsCoYhLFB58aFZ5+Z7U1FRd1wH4Wbd9IIQY4/z8IQAAjkGVlZVXrlyRJGnMmNGGhTmWLivb6m/0e73e0tmlmm5KTsemd97buPHtLl26tH86CQBkWZbdbs/OzrYwAAAcO1ZlaGrv3r0zMzMNw4xp+r59+7FpDht2R3ZWpm6aoYiyZMkrbbGja4+AIISWZbndru7de5iWZVjY5/MBgG+9Nd0pOhBCNTW1586do2j67rvvpiAQ7LYDBw4eP36c5/l2G3QS7EGmaUqSJEkuQoiiRC9fvgIA7NOnDwUBw6Dz5883NzeLopibM8DEhIJg38f7LMtKeI+wXXuQKDptNjuEUFGUcDgMIOrSpUv80pcuXVJV1e1ydUlNtSxsWPjkqVM0TXcU90mABxFCOJalKApCqGmaruuQogSB/0c1KxQmFrbzdrvdDgDQND0QCKIbLI11XPEC/L7CzbU9K3jtU9X/I0Bxx8EYE0JYlmUYhmCsKNH4X51OESIUi8WisRgAgONYSZI6Sv5KACBCCEIoFArHu+yCQ3A6RUBwQ0MDAAAD0KN7D7vdHgwG6+vrEaIYRGVkZBiG2XpNQYfxIJqmA4FAMBgEADgEoXPnzgCQb85/gwkwDKtP3z4ejxQOh7/88iuagpiAUaPuommUQBVHB/AgWZbr6upohBhEpaWlAUCd9fnkUNjCuGfPHn37pmHT3L9vPyZAiWmj7rorKysrGo12FCeiWl/riMViJ06cQBQAAAwcOJDhuJqamtOnTzMI2Tl21F0jKZr+5NNPT5w8zdKUUxQef/yxaDTaUXJZAtI8RVGfVR4FAGiGVVhYcMsttwQCgb179zI0pRnmlOIpKSkpjY2Nq1et4lgmIEd+NWPajBkPNDQ0sCz78weEMbbb7RWVlY1NAcuy0tP7Dho0kBCy/cMdESWq6Ub/7MyiogkQwrc3vXOk8qjL6VCi6rJXl44dO7a+voGm6Xa+1hAviK28BMuyDQ0NQwsLs7IyKIoyTWvX7t1XGhuzb799YG5/VTMys27bvHlzJBKpqqqeOrWYYViEUMmUX9Y3NFRUVGKMOY5DCMGfZh0PULwkBCCYMvlflKiWnt53585dDQ0Nf790afr0abph9OiWyjBsefmepqamr4+fuL9kCgEAEzC1eHK/fv1qamouXqwLh8O6rhumaejXs/geiqbpeAi7CdkwMW2feCTat2/vrelpHMusXL12wYLHIIQvvvjC4wvmBeSwyyk++NDDmza9y7DM+HFj17yxSnK7AnJEcjmiqnb408MHD31y+vSZQHOzha3rFO3D4Uhj45WmpmZVVTmbTeD5RKlZ2xYQTdNNTU2zS2e9tmypHImyNBo/YVJlZaUkSbt37+x/e3Y0GqMo+MCMmbt27WJZNjMzc/Gil0aOGG5YWNV03m5DEBAADMMiP9b2CTQ3+3y+w4eP7P6ovLq6GkDoFMX4Vr79Amq5w3/77z39+2cDCI8e/XzixHt1Xc/Ozvpo906eFyxsQQDmPbrg7bc3MQzDcVxJ8ZTS0lk5OTk/tXEIAMEYAMAwNIIgqmp79+595ZXXDhw8KDraqnGYgBjUsiGKRCK1F2unT78/okRvTevDcbbyPXuampqPHasuKZ6MaNo0rZKSyS6n67OjR2VZrq7+cktZ2YEDB2sv1ilKVNf1qKKEwuHQD5gSiQAIebudpqBhEd0wBmRnTX9gepfOtxw89ImiKBzHJdyPEulBNE37/f6lS5c8Ond2sxz2uMQ5c+evXbOOYZkRI0Zs3LBe8khBOexxicdPnlq06OXdu3f7/U1x8YLdzouig+NYCKnrZANRFHv27FFQUFA0YfzAvJy4eEEU7FVffPnrmb/55vw37Ve80FLAJ4Ts2rWjIH9wKKzYbdyDDz38/vubWZbJyspatWp5Xs4AOazYbDaOQV/9z/EtZWUHDhw6f/78VfkLvk49hBAAsNUifxkzZvTTTz81dOhQzTAkp+NC7cX77pvs8/kSK39pEwFVt27d9pTvSu3aVVVVjmXnL3h83br1LMuKovj0UwtLS2fZbVyLgErVjIt1dRcuXKivr1cUBWPSksPg99We4rshbOGgHPRInuKSYkEQ4gKqM2d8Y8dNSKyACib8gCWaRrIcGjCg/7YPtno7eaPRmEsUFi1e+txzL6iaCgAYMmTwo/PmFhVNcAi8YRHDMBGiGAZRrZXgmR63c9v2XdOmTRdFMVG5P2FB+lu5jPA8X1NTs2///gnjx3VO6dQsh0ePGjls2LATJ09eunTp4sW6HTt2lpfvuXy5kbNxbreT5+03LOLkWMbGsRzLsBwXCkdyB2RfqKmtqPjMIfA4EU4E2+iIrriUs3fvXuvWrSnMHxKQw06nqKnq2nXrV65cdfasT9N0ioJut7tXz5590/r27t27S+fO9huTAVOUpqqFQ4fm5eUSjGtqL44ceZeuG/GpmXYKKM5IURSWZf/852cfmVNqmjgaU10i728ObNv2YdmWrV98+UVjo9/QtIQIyW8fkHfo4AFEM6Jgm/vogtWr13g9HrPV0Rq26SFv8VGEUCg0sajomWf/mDugv6qbpmk6eJtpkTNnz1RUVFZXVfvOnbt8+Up8VoMQ0jJ98QOjGv80wkIAAYim/f7Gl19e/NCD/2pZ+NPDRyZOvDch7UnY1qfgxYdZgrIsOhwzZ/56dumsjH7p8WEWmkYcgwAAuokjkUg0qui6ceOLghCGZTt16oQxRogaN27CsWMJGNeAN+eYQISQaZqyHEpJ6VQ0YXxxSXFBfr5HcoGr41DxTNTKagYmxDQM07TcTmHJ0mVPLvz31o9DwZt2jiKEECFk6EYoHGYYOj09raCgoKAgPzMzq1u3ri6Xk+NsiKJAKxjB+GaVEI5BNbV1w+8cqShKKycO4U0+aPLakUwVAGK32yVJktxu0SkyDANbZjK/W/OAP7X5SP4xknmq4wH6oaFe07QwTg71XvsFWp6YaJpmGLo106o/w7Hw7yjE22nbPnnyQhJQElASUBJQElASUBJQElDSkoCSgJKAkoCSgJKAkoCSgJIGvlUXTlK4/vmgSUA/cnrq/wIZN1TaWikLtAAAAABJRU5ErkJggg==" alt="">Cadence</div>${user?`<span>${esc(user)}</span>`:""}</div>
-  <div class="h1row"><h1>${selDay===todayIdx&&!viewOff?"Vandaag":DAYS[selDay]}</h1><button class="ibtn glass" onclick="nav('volledig')" aria-label="Volledig schema"><svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg></button></div>
+  <div class="h1row"><h1>${S.flex?(viewOff?"Gekozen week":"Deze week"):selDay===todayIdx&&!viewOff?"Vandaag":DAYS[selDay]}</h1><button class="ibtn glass" onclick="nav('volledig')" aria-label="Volledig schema"><svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg></button></div>
   <div class="chip" onclick="nav('periode')"><i></i>${esc(chipTxt)}${c.has&&c.note?` <em>${esc(c.note)}</em>`:""}</div>
   <div style="height:18px"></div>
   ${hero}
   <div class="prog">${pr}</div>
+  ${!S.flex&&ms.length?`<div class="mline" onclick="missedDlg()"><i></i><span>${ms.length} ${ms.length===1?"sessie":"sessies"} gemist</span><b>Inhalen</b></div>`:""}
   <div class="wkbar"><button class="ar" onclick="weekStep(-1)" aria-label="Vorige week" ${viewOff<=offRange()[0]?"disabled":""}><svg viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></svg></button>
     <div class="wt" ${viewOff?'onclick="weekHome()"':""}>${esc(rangeTxt())}<small>${viewOff?"Tik om terug te gaan naar deze week":c.has?esc(pLabel()):"Deze week"}</small></div>
     <button class="ar" onclick="weekStep(1)" aria-label="Volgende week" ${viewOff>=offRange()[1]?"disabled":""}><svg viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></svg></button></div>
-  <div class="wkslide ${wkAni?"sl-"+wkAni:""}"><div class="strip">${DAYS.map((_,i)=>`<button class="dy ${i===selDay?"on":""} ${i===todayIdx&&!viewOff?"today":""}" onclick="selectDay(${i})"><small>${SHORT[i]}</small><b>${dateOf(i).getDate()}</b><span class="dots">${WEEK[i].map(s=>`<i class="${isDone(s.id)?"f":""}" style="--dc:${s.id[0]==="k"?"var(--kracht)":"var(--cardio)"}"></i>`).join("")}</span></button>`).join("")}</div>
+  <div class="wkslide ${wkAni?"sl-"+wkAni:""}">${S.flex?flexList():`<div class="strip">${DAYS.map((_,i)=>`<button class="dy ${i===selDay?"on":""} ${i===todayIdx&&!viewOff?"today":""}" onclick="selectDay(${i})"><small>${SHORT[i]}</small><b>${dateOf(i).getDate()}</b><span class="dots">${dayList(i).map(s=>`<i class="${isDone(s.id)?"f":""}" style="--dc:${s.id[0]==="k"?"var(--kracht)":"var(--cardio)"}"></i>`).join("")}</span></button>`).join("")}</div>
   ${list.length||!sd.length?`<div class="dayhead"><b>${d.toLocaleDateString("nl-NL",{weekday:"long",day:"numeric",month:"long"})}</b><span class="load ${dl}">${LOADTXT[dl]}</span></div>`:""}
-  ${list.length?list.map(sessCard).join(""):sd.length?"":`<div class="rest"><i></i><b>Rustdag</b><p>${esc(r.activiteit||"Neem rust en herstel.")}</p></div>`}</div>
+  ${list.length?list.map(sessCard).join(""):sd.length?"":`<div class="rest"><i></i><b>Rustdag</b><p>${esc(r.activiteit||"Neem rust en herstel.")}</p></div>`}`}</div>
 
   <h2 class="sec">Schema’s</h2>
   <div class="tiles">
@@ -839,7 +940,7 @@ function viewDetail(id){
   const s=byId(id);if(!s)return viewHome();
   const d=isDone(id);
   return `<button class="back glass" onclick="back()">Terug</button><div class="fade">${s.id[0]==="k"?detailKracht(s):detailCardio(s)}
-  ${wkOverride!=null?`<p class="foot">Zo ziet deze sessie eruit in week ${wkOverride}.</p>`:""}<button class="btn ${d?"alt":""}" onclick="toggleDone('${id}')">${d?"Gedaan · tik om te herstellen":"Markeer als gedaan"}</button></div>`;
+  ${canMove(s)?`<button class="btn alt" style="margin-bottom:10px" onclick="swapForm('${id}')">Wissel met een andere sessie</button><button class="btn alt" style="margin-bottom:10px" onclick="mvForm('${id}')">${S.mv[dk(id)]?"Andere dag kiezen":isMissed(s)?"Inhalen op een andere dag":"Verplaats naar een andere dag"}</button>`:""}${wkOverride!=null?`<p class="foot">Zo ziet deze sessie eruit in week ${wkOverride}.</p>`:""}<button class="btn ${d?"alt":""}" onclick="toggleDone('${id}')">${S.flex?(d?`Gedaan ${fxList(id).map(fmtD).join(", ")} · tik voor opties`:"Markeer als gedaan"):d?"Gedaan · tik om te herstellen":"Markeer als gedaan"}</button></div>`;
 }
 
 function viewPeriode(){
@@ -888,6 +989,9 @@ function viewInfo(){
   }).join("");
   return `<div class="fade"><p class="eyebrow">${esc(p.profiel||p.naam||"")}</p><h1>Info</h1><p class="lead">${esc(p.naam||"Schema")}</p>
   <div class="list"><div class="row tap" onclick="nav('schema')"><div class="main"><div class="t">Schema beheren</div><div class="s">${S.plan?"Eigen schema geladen":"Standaard schema"} · delen of laden</div></div><i class="chev"></i></div></div>
+  <h2 class="sec">Planning</h2>
+  <div class="list"><div class="step"><small>Sessies inplannen</small><div class="seg">${[["Vaste dagen",0],["Flexibel",1]].map(x=>`<button class="${(S.flex?1:0)===x[1]?"on":""}" onclick="setFlex(${x[1]})">${x[0]}</button>`).join("")}</div></div></div>
+  <p class="foot">${S.flex?"Flexibel: je doet de sessies van de week op de dag die jou uitkomt. Je ziet wat nog moet en wat klaar is. Doe je er meer dan gepland, dan staat dat erbij, bijvoorbeeld 3/2.":"Vaste dagen: elke sessie staat op een vaste dag van de week."}</p>
   <h2 class="sec">Agenda</h2>
   <div class="list"><div class="row tap" onclick="calDialog()"><div class="main"><div class="t">Zet schema in agenda</div><div class="s">Sessies als afspraken voor Apple Agenda, met herinnering</div></div><i class="chev"></i></div></div>
   <h2 class="sec">Logboek</h2>
@@ -1042,7 +1146,7 @@ function loadPlanObj(o){
 function importText(t){let o;try{o=JSON.parse(t)}catch(e){tell("Dit is geen geldig schema (JSON).");return}loadPlanObj(o)}
 function importFile(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>importText(r.result);r.readAsText(f);inp.value=""}
 function resetStart(){ask("Startdatum wissen?","De periode wordt weer leeg tot je een nieuwe datum kiest.","Wissen",()=>{S.start="";save();render();toast("Startdatum gewist")},1)}
-function resetDone(){ask("Alle afvinkingen wissen?","Alle gedane sessies worden weer leeg.","Wissen",()=>{S.done={};save();render();toast("Afvinkingen gewist")},1)}
+function resetDone(){ask("Alle afvinkingen wissen?","Alle gedane sessies worden weer leeg.","Wissen",()=>{S.done={};S.fx={};S.mv={};save();render();toast("Afvinkingen gewist")},1)}
 function resetLog(){ask("Het hele logboek wissen?","Al je gelogde sets en je progressie verdwijnen. Dit kan niet ongedaan worden gemaakt.","Wissen",()=>{S.log={};S.names={};save();render();toast("Logboek gewist")},1)}
 function resetPlan(){ask("Standaard schema herstellen?","Je geladen schema wordt vervangen door het standaard schema.","Herstellen",()=>{S.plan=null;save();render();toast("Standaard schema hersteld")},1)}
 /* ================= PROGRESSIE ================= */
@@ -1194,7 +1298,7 @@ applyPrefs();render("tab");
     if(Math.abs(dx)<70||Math.abs(dy)>Math.abs(dx)*.5||Date.now()-t0>700)return;
     if(stack.length>1){if(dx>0&&x0<70)back()}
     else if(cur().v==="home"){
-      if(inStrip){weekStep(dx<0?1:-1);return}
+      if(inStrip||S.flex){weekStep(dx<0?1:-1);return}
       const n=selDay+(dx<0?1:-1);
       if(n>=0&&n<=6)selectDay(n);
       else{const o=selDay;selDay=n>6?0:6;if(!weekStep(dx<0?1:-1))selDay=o}
